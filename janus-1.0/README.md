@@ -101,3 +101,18 @@ Each operation takes `componentId` and acts across that component's items. Both 
 | `COMPONENT_SELECT_RANDOM_WALLETS` | `count`, a positive integer. The reference recommends at most the number of distinct wallets across the items. |
 | `COMPONENT_SELECT_RANDOM_PERCENTAGE_WALLETS` | `percentage`, an integer or floating-point number. The original describes a positive value and also gives an inclusive range of 0 to 100. Check the engine's treatment of zero. |
 | `COMPONENT_ADD_SPOTS_TO_ALL_ITEM_WALLETS` | `spots`, a positive integer. Add that many spots to each wallet across the items. |
+
+## Preserve the order of tied wallets in a migration
+
+Several wallets in a token pool may have equal scores. In [allowlist-lib 0.0.138](https://github.com/6529-Collections/allowlist-lib/blob/11f529d51c2e1dcdddf239a01642f1aeb477e0a8/src/allowlist/sorters/simple-token-sorter.ts), the simple token sorter keeps the first occurrence of each wallet when its sort keys are equal. The total-token sort uses the number of token rows; the unique-token sort uses the number of distinct token IDs, then the total number of rows. Janus 2.0's unseeded rank breaks remaining ties by address. Do not rely on this default when reproducing a historical plan.
+
+This [ordered token pool](migration-rank-input.json) is fictional. The table compares two migrations of the same two plans. Each winner receives one spot.
+
+| Selection | Legacy result | Explicit legacy order | Default address order |
+| --- | --- | --- | --- |
+| Top one by total tokens | 0x04 | 0x04 | 0x01 |
+| Top two by unique tokens, then total tokens | 0x03, 0x04 | 0x03, 0x04 | 0x02, 0x04 |
+
+Addresses are shown by their last byte. Compute an additional score for each wallet, the zero-based position among wallets in order of their first token-row occurrence. Put this score last in the rank's `by` array, ascending. Preserve the ordered input and engine revision so a reviewer can reproduce the score. Check the [total-token migration](../janus-2.0/vectors/legacy-total-order.plan.json) against [address order](../janus-2.0/vectors/legacy-total-default.plan.json), and the [unique-token migration](../janus-2.0/vectors/legacy-unique-order.plan.json) against its [address-order alternative](../janus-2.0/vectors/legacy-unique-default.plan.json).
+
+These examples cover a single item of a custom token pool, without a random draw, consolidation or reassignment of wallets. Use the actual ordered intermediate pool if previous operations changed it. Replay the original and translated plans before changing an allocation; compare each phase, recipient, amount and destination. The example's digest identifies the compact UTF-8 JSON token rows; it does not authenticate or verify the underlying evidence.
